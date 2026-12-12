@@ -15,7 +15,7 @@ jobs:
 
       # Docker refuse les majuscules dans un nom d'image
       - name: Nom de l'image
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_ENV"
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-api:${GITHUB_SHA}" >> "$GITHUB_ENV"
 
       - name: Build de l'image
         run: docker build -f Dockerfile.multistage -t "$IMAGE" .
