@@ -1,0 +1,39 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.multistage
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://demo:demo@db:5432/demo
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      retries: 10
+    networks:
+      - demo
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo # pour la démo uniquement
+      POSTGRES_DB: demo
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "demo"]
+      interval: 5s
+      retries: 10
+    networks:
+      - demo
+
+networks:
+  demo:
+
+volumes:
+  db-data:
