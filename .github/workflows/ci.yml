@@ -4,37 +4,83 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  docker:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
+    outputs:
+      image: ${{ steps.nom.outputs.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Docker refuse les majuscules dans un nom d'image
       - name: Nom de l'image
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-api:${GITHUB_SHA}" >> "$GITHUB_ENV"
+        id: nom
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-api:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Build de l'image
-        run: docker build -f Dockerfile.multistage --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" -t "$IMAGE" .
+        run: |
+          docker build -f Dockerfile.multistage \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            -t "${{ steps.nom.outputs.image }}" .
+          docker save "${{ steps.nom.outputs.image }}" -o image.tar
+
+      - name: Transmettre l'image aux jobs suivants
+        uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: image.tar
+          retention-days: 1
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
 
       - name: Test dans des conteneurs
         run: |
-          docker compose up -d --build --wait
+          docker load -i image.tar
+          docker tag "${{ needs.build.outputs.image }}" monapp:multistage
+          docker compose up -d --no-build --wait
           curl --fail http://localhost:3000
+          curl --fail http://localhost:3000/docs/
           docker compose down -v
+
+  scan:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - run: docker load -i image.tar
 
       - name: Scan Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.IMAGE }}
+          image-ref: ${{ needs.build.outputs.image }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
 
+  push:
+    needs: [build, test, scan]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+
       - name: Push vers GHCR
         run: |
+          docker load -i image.tar
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "$IMAGE"
+          docker push "${{ needs.build.outputs.image }}"

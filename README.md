@@ -69,7 +69,7 @@ docker compose down -v          # supprime aussi les données
 
 Fichier : [.github/workflows/ci.yml](.github/workflows/ci.yml)
 
-À chaque push sur `main` : build, test dans des conteneurs, scan Trivy, puis push vers GHCR avec le SHA du commit comme tag. Si une étape échoue, l'image n'est pas publiée.
+À chaque push sur `main`, quatre jobs : `build` construit l'image une seule fois, `test` et `scan` (Trivy) la vérifient en parallèle, puis `push` la publie sur GHCR avec le SHA du commit comme tag. Si `test` ou `scan` échoue, l'image n'est pas publiée.
 
 Pour le lancer, créer un dépôt GitHub vide (utilisateur et dépôt en minuscules), puis :
 

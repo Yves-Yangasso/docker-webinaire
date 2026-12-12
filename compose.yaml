@@ -1,5 +1,6 @@
 services:
   app:
+    image: monapp:multistage
     build:
       context: .
       dockerfile: Dockerfile.multistage
