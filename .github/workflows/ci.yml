@@ -18,7 +18,7 @@ jobs:
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-api:${GITHUB_SHA}" >> "$GITHUB_ENV"
 
       - name: Build de l'image
-        run: docker build -f Dockerfile.multistage -t "$IMAGE" .
+        run: docker build -f Dockerfile.multistage --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" -t "$IMAGE" .
 
       - name: Test dans des conteneurs
         run: |
